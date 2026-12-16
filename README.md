@@ -33,7 +33,7 @@ Bei jedem Push auf `main` baut GitHub Actions das Image (amd64) und legt es unte
 |---|---|---|
 | `PORT` | `8080` | HTTP-Port |
 | `PUBLIC_DIR` | `public` | Ordner mit der PWA |
-| `OSRM_URL` | `https://router.project-osrm.org` | Routing-Server (öffentlicher Demo-Server, für Dauerbetrieb eigenen nehmen) |
+| `OSRM_URL` | `https://router.project-osrm.org,https://routing.openstreetmap.de/routed-car` | Routing-Server, kommagetrennt; fällt einer aus, wird der nächste probiert (beide ohne API-Schlüssel) |
 | `OSRM_PROFILE` | `driving` | Routing-Profil |
 | `BROADCAST_INTERVAL_MS` | `3000` | Positionen werden so gebündelt verschickt |
 | `MAX_MEMBERS` | `100` | Personen in der Gruppe |

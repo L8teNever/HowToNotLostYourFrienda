@@ -34,7 +34,8 @@ pub struct Route {
 }
 
 enum Provider {
-    Osrm { base: String, profile: String },
+    /// Mehrere Server: der erste, der antwortet, gewinnt (Ersatz bei Ausfall).
+    Osrm { bases: Vec<String>, profile: String },
 }
 
 pub struct Router {
@@ -55,7 +56,10 @@ const CACHE_TTL: Duration = Duration::from_secs(60);
 impl Router {
     pub fn new(cfg: &Config) -> Self {
         let provider = match cfg.routing_provider.as_str() {
-            "osrm" => Provider::Osrm { base: cfg.osrm_url.clone(), profile: cfg.osrm_profile.clone() },
+            "osrm" => Provider::Osrm {
+                bases: cfg.osrm_url.split(',').map(|u| u.trim().trim_end_matches('/').to_string()).filter(|u| !u.is_empty()).collect(),
+                profile: cfg.osrm_profile.clone(),
+            },
             other => panic!("Unbekannter ROUTING_PROVIDER: {other}"),
         };
         let http = reqwest::Client::builder()
@@ -77,7 +81,17 @@ impl Router {
             }
         }
         let route = match &self.provider {
-            Provider::Osrm { base, profile } => osrm(&self.http, base, profile, from, to).await?,
+            Provider::Osrm { bases, profile } => {
+                let mut last = String::from("kein OSRM-Server konfiguriert");
+                let mut found = None;
+                for base in bases {
+                    match osrm(&self.http, base, profile, from, to).await {
+                        Ok(r) => { found = Some(r); break; }
+                        Err(e) => { eprintln!("Routing über {base} fehlgeschlagen: {e}"); last = e; }
+                    }
+                }
+                found.ok_or(last)?
+            }
         };
         let mut c = self.cache.lock().unwrap();
         if c.map.insert(key.clone(), (Instant::now(), route.clone())).is_none() {
@@ -106,8 +120,8 @@ struct OsrmRoute {
     duration: f64,
 }
 
-/// OSRM (Open Source Routing Machine). Standard ist der öffentliche Demo-Server;
-/// für Dauerbetrieb besser eigenen OSRM betreiben und OSRM_URL setzen.
+/// OSRM (Open Source Routing Machine). Standard: öffentlicher Demo-Server, Ersatz FOSSGIS
+/// (routing.openstreetmap.de). Beide ohne API-Schlüssel. Eigenen Server über OSRM_URL setzen.
 async fn osrm(http: &reqwest::Client, base: &str, profile: &str, from: LatLng, to: LatLng) -> Result<Route, String> {
     let url = format!(
         "{base}/route/v1/{profile}/{},{};{},{}?overview=simplified&geometries=polyline",

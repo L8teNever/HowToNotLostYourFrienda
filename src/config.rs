@@ -36,12 +36,11 @@ impl Config {
             broadcast_interval_ms: var("BROADCAST_INTERVAL_MS", 3000),
             keepalive_ms: var("KEEPALIVE_MS", 50_000),
             routing_provider: var("ROUTING_PROVIDER", "osrm".to_string()),
-            osrm_url: var("OSRM_URL", "https://router.project-osrm.org".to_string())
-                .trim_end_matches('/')
-                .to_string(),
+            // Kommagetrennt: der Reihe nach probiert, falls einer ausfällt.
+            osrm_url: var("OSRM_URL", "https://router.project-osrm.org,https://routing.openstreetmap.de/routed-car".to_string()),
             osrm_profile: var("OSRM_PROFILE", "driving".to_string()),
             route_cache_size: var("ROUTE_CACHE_SIZE", 500),
-            route_timeout_ms: var("ROUTE_TIMEOUT_MS", 8000),
+            route_timeout_ms: var("ROUTE_TIMEOUT_MS", 5000),
         }
     }
 }
