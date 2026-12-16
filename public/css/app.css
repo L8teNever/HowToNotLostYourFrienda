@@ -148,3 +148,6 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h2 { margin: 0 0 16px; font-size: 24px; font-weight: 400; }
 dialog p { margin: 0; color: var(--on-surface-v); font-size: 14px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+
+/* OSM-Karte dunkel: Farben umkehren, Farbton zurückdrehen. Kein Neuzeichnen, solange die Karte ruht. */
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }

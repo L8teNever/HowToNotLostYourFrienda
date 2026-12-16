@@ -1,7 +1,7 @@
 // "Folgen": berechnet die Route vom eigenen Standort zur gewählten Person und hält sie aktuell.
 // Neu berechnet wird nur, wenn es nötig ist – das spart Daten, Server und Akku.
-import { distance, nearestOnLine, lengthFrom } from './geo.js?v=6';
-import { decodePolyline } from './polyline.js?v=6';
+import { distance, nearestOnLine, lengthFrom } from './geo.js?v=7';
+import { decodePolyline } from './polyline.js?v=7';
 
 const MIN_INTERVAL = 10_000;    // nie öfter als alle 10 s
 const MAX_AGE = 120_000;        // spätestens nach 2 min neu

@@ -12,15 +12,15 @@ export function createMap(el, { onUserMove } = {}) {
     inertia: false,
   }).setView([51.1, 10.4], 6);
 
-  // Dunkle Kacheln: auf OLED deutlich sparsamer als helle Karten.
-  // Bewusst OHNE Retina-Variante (@2x): die ist etwa 3x so groß. Etwas weicher, aber viel weniger Daten.
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
-    maxZoom: 18,
+  // OpenStreetMap-Kacheln: frei und ohne API-Schlüssel (CARTO verlangt inzwischen einen).
+  // Per CSS-Filter dunkel gemacht (.leaflet-tile-pane in app.css), auf OLED sparsamer als hell.
+  // Bewusst ohne Retina-Variante: die wäre etwa 3x so groß.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
     updateWhenZooming: false, // nicht für jede Zwischenstufe Kacheln laden
-    subdomains: 'abcd',
     updateWhenIdle: true,    // erst nach dem Verschieben laden
     keepBuffer: 1,           // wenig Kacheln im Speicher
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
 
   // Hat der Nutzer selbst verschoben/gezoomt? Dann Kamera nicht mehr automatisch führen.
