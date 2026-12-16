@@ -1,10 +1,10 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js?v=9';
-import { session } from './session.js?v=9';
-import { wakeLock } from './wakelock.js?v=9';
-import { startTracking, distance, bearing } from './geo.js?v=9';
-import { createMap } from './map.js?v=9';
-import { createFollower } from './follow.js?v=9';
+import { api } from './api.js?v=10';
+import { session } from './session.js?v=10';
+import { wakeLock } from './wakelock.js?v=10';
+import { startTracking, distance, bearing } from './geo.js?v=10';
+import { createMap } from './map.js?v=10';
+import { createFollower } from './follow.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
@@ -32,12 +32,16 @@ async function boot() {
 
   $('name').value = session.name;
 
-  // Schon mal dabei gewesen? Dann direkt wieder rein.
-  if (session.name && session.auth) {
+  // Name schon auf dem Gerät gespeichert? Dann direkt wieder rein – als dieselbe Person
+  // (gleiche id, der Server erkennt sie auch nach einem Neustart wieder).
+  if (session.name && !session.left) {
     try {
       await join(session.name);
       return;
-    } catch { /* Fallback: Startseite */ }
+    } catch (err) {
+      $('join-error').textContent = err.message || 'Keine Verbindung';
+      $('join-error').hidden = false;
+    }
   }
 
   showJoin();
@@ -59,6 +63,7 @@ async function onJoinSubmit(e) {
   $('join-error').hidden = true;
   try {
     session.name = name;
+    session.left = false;
     await join(name);
   } catch (err) {
     $('join-error').textContent = err.message || 'Verbindung fehlgeschlagen';
@@ -84,7 +89,6 @@ async function rejoin() {
   if (rejoining) return;
   rejoining = true;
   try {
-    session.auth = null;
     state.es?.close();
     state.es = null;
     await join(session.name);
@@ -324,6 +328,7 @@ async function leave() {
   wakeLock.disable();
   try { await api.leave(state.auth); } catch { /* Server räumt sonst nach Timeout auf */ }
   session.auth = null;
+  session.left = true; // Name bleibt gespeichert, aber kein automatisches Wiederbeitreten
   location.href = '/';
 }
 

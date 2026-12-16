@@ -127,6 +127,10 @@ fn random_string(len: usize, alphabet: &[u8]) -> String {
 
 const URL_SAFE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
+fn valid_key(v: &str, len: usize) -> bool {
+    v.len() == len && v.bytes().all(|c| URL_SAFE.contains(&c))
+}
+
 fn safe_eq(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -181,9 +185,16 @@ impl Store {
         if g.members.len() >= max_members {
             return Err(HttpError::new(409, "Gruppe ist voll"));
         }
+        // Gerät kennt schon id+token, der Server aber nicht mehr (z. B. nach Neustart):
+        // gleiche Person mit gleicher id wieder anlegen, damit die anderen sie wiedererkennen.
+        let known = match (id, token) {
+            (Some(i), Some(t)) if valid_key(i, 8) && valid_key(t, 24) && !g.members.contains_key(i) => Some((i.to_string(), t.to_string())),
+            _ => None,
+        };
+        let (id, token) = known.unwrap_or_else(|| (random_string(8, URL_SAFE), random_string(24, URL_SAFE)));
         let member = Member {
-            id: random_string(8, URL_SAFE),
-            token: random_string(24, URL_SAFE),
+            id,
+            token,
             name,
             color: COLORS[g.color_idx % COLORS.len()],
             pos: None,
