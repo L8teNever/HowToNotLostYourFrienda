@@ -13,8 +13,10 @@ export function createMap(el, { onUserMove } = {}) {
   }).setView([51.1, 10.4], 6);
 
   // Dunkle Kacheln: auf OLED deutlich sparsamer als helle Karten.
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19,
+  // Bewusst OHNE Retina-Variante (@2x): die ist etwa 3x so groß. Etwas weicher, aber viel weniger Daten.
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    updateWhenZooming: false, // nicht für jede Zwischenstufe Kacheln laden
     subdomains: 'abcd',
     updateWhenIdle: true,    // erst nach dem Verschieben laden
     keepBuffer: 1,           // wenig Kacheln im Speicher
@@ -35,12 +37,13 @@ export function createMap(el, { onUserMove } = {}) {
     iconSize: [20, 20],
     iconAnchor: [10, 10],
     html: `<div class="mk${me ? ' me' : ''}" style="background:${color};color:${color}"></div>` +
-      `<div class="mk-label">${escapeHtml(name)}</div>`,
+      `<div class="mk-label"></div>`,
   });
 
   return {
     /** Marker setzen/aktualisieren. */
-    setMarker(id, { lat, lng, name, color, me, stale }) {
+    /** Marker setzen/aktualisieren. info = Zusatz im Label, z. B. Tempo. */
+    setMarker(id, { lat, lng, name, color, me, stale, info }) {
       let m = markers.get(id);
       const key = `${name}|${color}|${me}`;
       if (!m) {
@@ -49,9 +52,15 @@ export function createMap(el, { onUserMove } = {}) {
         markers.set(id, m);
       } else {
         m.setLatLng([lat, lng]);
-        if (m._key !== key) { m.setIcon(icon(name, color, me)); m._key = key; }
+        if (m._key !== key) { m.setIcon(icon(name, color, me)); m._key = key; m._label = null; }
       }
-      m.getElement()?.classList.toggle('stale', !!stale);
+      const el = m.getElement();
+      if (el) {
+        el.classList.toggle('stale', !!stale);
+        // Nur den Text ändern statt das Icon neu zu bauen (weniger DOM-Arbeit)
+        const label = info ? `${name} · ${info}` : name;
+        if (m._label !== label) { el.querySelector('.mk-label').textContent = label; m._label = label; }
+      }
     },
     removeMarker(id) {
       markers.get(id)?.remove();
@@ -65,15 +74,27 @@ export function createMap(el, { onUserMove } = {}) {
       routeLine?.remove();
       routeLine = null;
     },
-    /** Kamera auf Punkte ausrichten – ohne Animation. */
-    fit(points) {
+    /**
+     * Kamera auf Punkte ausrichten – ohne Animation.
+     * Ohne force nur, wenn ein Punkt aus dem Bild läuft oder deutlich näher gezoomt werden kann.
+     * Jede Kamerabewegung lädt neue Kacheln, darum so selten wie möglich.
+     */
+    fit(points, force) {
       if (!points.length) return;
+      if (!force) {
+        const inner = map.getBounds().pad(-0.15);
+        const allIn = points.every((p) => inner.contains(p));
+        const want = points.length > 1 ? Math.min(17, map.getBoundsZoom(L.latLngBounds(points), false, L.point(80, 360))) : 15;
+        if (allIn && map.getZoom() >= want - 1) return;
+      }
       move(() => {
         if (points.length === 1) map.setView(points[0], Math.max(map.getZoom(), 15), { animate: false });
         else map.fitBounds(points, { paddingTopLeft: [40, 80], paddingBottomRight: [40, 280], maxZoom: 17, animate: false });
       });
     },
-    center(p) {
+    center(p, force) {
+      // Nur nachziehen, wenn man sich dem Rand nähert
+      if (!force && map.getBounds().pad(-0.3).contains(p)) return;
       move(() => map.setView(p, Math.max(map.getZoom(), 15), { animate: false }));
     },
     invalidate() { map.invalidateSize(false); },

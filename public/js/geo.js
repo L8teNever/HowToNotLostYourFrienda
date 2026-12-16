@@ -60,14 +60,20 @@ export function startTracking({ onLocal, onSend, onError, heartbeatMs = 30_000 }
   }
   let last = null; // zuletzt gesendet
   let lastFix = null;
+  let spdRef = null; // Bezugspunkt für selbst berechnetes Tempo
+  let estSpd = null;
 
   const shouldSend = (p) => {
     if (!last) return true;
     const dt = p.t - last.t;
     if (dt >= heartbeatMs) return true;
     if (dt < 3000) return false;
-    // Schnell = größere Abstände reichen (ca. alle 4 s Fahrt), langsam = mind. 25 m
-    const minMove = Math.max(25, (p.spd || 0) * 4);
+    // Tempo hat sich deutlich geändert (> ~15 km/h, z. B. Anhalten): sofort melden,
+    // sonst sehen die anderen ein veraltetes Tempo
+    if (Math.abs((p.spd || 0) - (last.spd || 0)) > 4) return true;
+    if (dt < 5000) return false;
+    // Schnell = größere Abstände reichen (ca. alle 5 s Fahrt), langsam = mind. 30 m
+    const minMove = Math.max(30, (p.spd || 0) * 5);
     return distance(last, p) >= minMove;
   };
 
@@ -82,6 +88,18 @@ export function startTracking({ onLocal, onSend, onError, heartbeatMs = 30_000 }
       };
       // Kurs selbst berechnen, falls das Gerät keinen liefert
       if (p.hdg === null && lastFix && distance(lastFix, p) > 10) p.hdg = bearing(lastFix, p);
+      // Tempo selbst berechnen, falls das Gerät keins liefert (nur bei brauchbarer Genauigkeit)
+      // Über mind. 3 s gemessen und Bewegung kleiner als die Ungenauigkeit = steht (gegen GPS-Zittern)
+      if (p.spd === null && p.acc < 50) {
+        if (!spdRef) spdRef = p;
+        const dt = (p.t - spdRef.t) / 1000;
+        if (dt >= 3) {
+          const d = distance(spdRef, p);
+          estSpd = d < Math.max(p.acc, 10) ? 0 : Math.min(d / dt, 70);
+          spdRef = p;
+        }
+        p.spd = estSpd;
+      }
       lastFix = p;
       onLocal?.(p);
       if (shouldSend(p)) { last = p; onSend?.(p); }

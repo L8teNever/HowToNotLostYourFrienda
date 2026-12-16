@@ -4,7 +4,7 @@ import { distance, nearestOnLine, lengthFrom } from './geo.js';
 import { decodePolyline } from './polyline.js';
 
 const MIN_INTERVAL = 10_000;    // nie öfter als alle 10 s
-const MAX_AGE = 90_000;         // spätestens nach 90 s neu
+const MAX_AGE = 120_000;        // spätestens nach 2 min neu
 const OFF_ROUTE_M = 60;         // so weit neben der Route -> neu berechnen
 const TARGET_MOVED_M = 150;     // Ziel so weit vom Routenende weg -> neu berechnen
 

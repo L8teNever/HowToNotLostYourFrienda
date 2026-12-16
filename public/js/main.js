@@ -9,6 +9,7 @@ import { createFollower } from './follow.js';
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
 const CAMERA_EVERY_MS = 5000;
+const SPEED_FRESH_MS = 45_000;
 
 const state = {
   code: null,
@@ -228,8 +229,8 @@ function moveCamera(force) {
   state.lastCamera = now;
   const me = state.myPos;
   const target = state.members.get(state.follower?.targetId)?.pos;
-  if (me && target) state.map.fit([[me.lat, me.lng], [target.lat, target.lng]]);
-  else if (me) state.map.center([me.lat, me.lng]);
+  if (me && target) state.map.fit([[me.lat, me.lng], [target.lat, target.lng]], force);
+  else if (me) state.map.center([me.lat, me.lng], force);
 }
 
 function refreshMarkers() {
@@ -239,6 +240,7 @@ function refreshMarkers() {
     state.map.setMarker(m.id, {
       lat: m.pos.lat, lng: m.pos.lng, name: m.name, color: m.color,
       stale: !m.online || now - m.pos.t > STALE_MS,
+      info: fmtSpeed(m.pos),
     });
   }
 }
@@ -285,6 +287,8 @@ function renderNavInfo(info) {
   if (info.remaining !== undefined) parts.push(fmtDist(info.remaining), `ca. ${fmtTime(info.eta)}`);
   else if (info.error) parts.push('Route gerade nicht verfügbar');
   if (info.direct !== undefined) parts.push(`Luftlinie ${fmtDist(info.direct)}`);
+  const spd = fmtSpeed(t?.pos);
+  if (spd) parts.push(spd === 'steht' ? 'steht gerade' : `fährt ${spd}`);
   if (t?.pos && Date.now() - t.pos.t > STALE_MS) parts.push(`Standort von vor ${fmtAgo(t.pos.t)}`);
   $('nav-info').textContent = parts.join(' · ');
 }
@@ -308,7 +312,8 @@ function renderPeople() {
     else {
       const d = state.myPos ? fmtDist(distance(state.myPos, m.pos)) + ' entfernt' : '';
       const age = now - m.pos.t > STALE_MS ? ` · vor ${fmtAgo(m.pos.t)}` : '';
-      sub = (m.online ? '' : 'offline · ') + d + age;
+      const spd = fmtSpeed(m.pos);
+      sub = (m.online ? '' : 'offline · ') + [d, spd].filter(Boolean).join(' · ') + age;
     }
     const active = state.follower?.targetId === m.id;
     return `<li class="${m.online || isMe ? '' : 'off'}">
@@ -356,4 +361,9 @@ function toast(msg) {
 const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0).replace('.', ',')} km`);
 const fmtTime = (s) => (s < 60 ? '1 min' : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 const fmtAgo = (t) => fmtTime((Date.now() - t) / 1000);
+/** Tempo aus m/s als Text. Nur bei frischem Standort, sonst wäre der Wert irreführend. */
+const fmtSpeed = (p) => {
+  if (!p || !Number.isFinite(p.spd) || Date.now() - p.t > SPEED_FRESH_MS) return '';
+  return p.spd < 1.5 ? 'steht' : `${Math.round(p.spd * 3.6)} km/h`;
+};
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
