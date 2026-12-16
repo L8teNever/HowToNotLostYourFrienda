@@ -1,10 +1,10 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js';
-import { session } from './session.js';
-import { wakeLock } from './wakelock.js';
-import { startTracking, distance, bearing } from './geo.js';
-import { createMap } from './map.js';
-import { createFollower } from './follow.js';
+import { api } from './api.js?v=5';
+import { session } from './session.js?v=5';
+import { wakeLock } from './wakelock.js?v=5';
+import { startTracking, distance, bearing } from './geo.js?v=5';
+import { createMap } from './map.js?v=5';
+import { createFollower } from './follow.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;

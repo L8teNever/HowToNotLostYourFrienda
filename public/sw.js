@@ -1,12 +1,12 @@
 // Service Worker: speichert nur die App selbst (~200 KB) für schnellen Start.
 // Kartenkacheln werden bewusst NICHT gespeichert – die App soll kaum Speicher belegen.
 // Bei Änderungen an Dateien VERSION hochzählen, dann aktualisiert sich die App selbst.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = `ff-${VERSION}`;
 const SHELL = [
-  '/', '/css/app.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
-  '/js/main.js', '/js/api.js', '/js/session.js', '/js/wakelock.js', '/js/geo.js',
-  '/js/map.js', '/js/follow.js', '/js/polyline.js',
+  '/', '/css/app.css?v=5', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
+  '/js/main.js?v=5', '/js/api.js?v=5', '/js/session.js?v=5', '/js/wakelock.js?v=5', '/js/geo.js?v=5',
+  '/js/map.js?v=5', '/js/follow.js?v=5', '/js/polyline.js?v=5',
   '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css',
 ];
 

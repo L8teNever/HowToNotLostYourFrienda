@@ -6,7 +6,7 @@ Projekt: „Friends Follow“ – PWA, um Freunden im Auto zu folgen (Live-Stand
 - **Backend in Rust** (axum, tokio current_thread). Neue Crates nur, wenn wirklich nötig. Frontend ohne Build-Schritt und ohne npm. Image und App sollen winzig bleiben.
 - **Akku vor Komfort**: keine Animationen, keine Polling-Schleifen, Netz nur wenn nötig. Neue Features daran messen.
 - **Speicher**: App-Cache klein halten, keine Kartenkacheln dauerhaft speichern.
-- Ändert sich eine Datei in `public/`, `VERSION` in `public/sw.js` hochzählen (sonst bekommen installierte PWAs das Update nicht). Neue JS-Dateien auch in `SHELL` eintragen.
+- Ändert sich eine Datei in `public/`, `VERSION` in `public/sw.js` hochzählen (sonst bekommen installierte PWAs das Update nicht). Neue JS-Dateien auch in `SHELL` eintragen. Bei Änderungen an JS/CSS zusätzlich das `?v=N` an den URLs (index.html, Imports, SHELL) gleich mit hochzählen, sonst liefert Cloudflare alte Kopien.
 - Daten nur im RAM, nichts persistent (Datenschutz). Lobbys mit gültigem Code werden beim Beitreten neu angelegt (Server-Neustart).
 - Texte in der UI auf Deutsch.
 - Alle Nutzer landen in einer festen Lobby (`LOBBY` in `public/js/main.js`). Das Backend kann weiterhin mehrere Lobbys.
