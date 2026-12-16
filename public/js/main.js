@@ -1,16 +1,17 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js?v=11';
-import { session } from './session.js?v=11';
-import { wakeLock } from './wakelock.js?v=11';
-import { startTracking, distance, bearing } from './geo.js?v=11';
-import { createMap } from './map.js?v=11';
-import { createFollower } from './follow.js?v=11';
+import { api } from './api.js?v=12';
+import { session } from './session.js?v=12';
+import { wakeLock } from './wakelock.js?v=12';
+import { startTracking, distance, bearing } from './geo.js?v=12';
+import { createMap } from './map.js?v=12';
+import { createFollower } from './follow.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
 const CAMERA_EVERY_MS = 5000;
 const SPEED_FRESH_MS = 45_000;
-const TURN_VIEW_M = 1500;  // ab dieser Nähe zeigt die Kamera die nächste Abbiegung
+const TURN_VIEW_M = 1500;
+const RADII = [200, 500, 1000, 2000]; // wählbarer Radius für „zusammen“  // ab dieser Nähe zeigt die Kamera die nächste Abbiegung
 
 const state = {
   auth: null,           // { id, token }
@@ -23,6 +24,7 @@ const state = {
   map: null,
   follower: null,
   next: null,           // nächstes Manöver beim Folgen
+  together: null,       // true = innerhalb des Radius, false = zu weit weg, null = unbekannt
   sheetCollapsed: false,
 };
 
@@ -118,6 +120,7 @@ function enterMain() {
   state.follower = createFollower({
     fetchRoute: (from, to) => api.route(state.auth, from, to),
     onRoute: (route) => {
+      if (state.together) return;
       const t = state.members.get(state.follower.targetId);
       state.map.setRoute(route.coords, t?.color || '#4ade80');
       if (state.autoCamera) moveCamera(true);
@@ -149,6 +152,15 @@ function enterMain() {
 
   $('btn-center').onclick = () => { state.autoCamera = true; $('btn-center').hidden = true; moveCamera(true); };
   $('nav-stop').onclick = () => stopFollow();
+  $('nav-radius').textContent = fmtDist(session.radius);
+  $('nav-radius').onclick = () => {
+    const i = RADII.indexOf(session.radius);
+    session.radius = RADII[(i + 1) % RADII.length];
+    $('nav-radius').textContent = fmtDist(session.radius);
+    state.together = null; // neu einordnen, ohne Warnung
+    evaluateFollow();
+    if (state.autoCamera) moveCamera(true);
+  };
   $('btn-leave').onclick = leave;
   $('people-list').onclick = (e) => {
     const b = e.target.closest('button[data-id]');
@@ -238,7 +250,7 @@ function moveCamera(force) {
   const target = state.members.get(state.follower?.targetId)?.pos;
   if (me && target) {
     const pts = [[me.lat, me.lng]];
-    const n = state.next;
+    const n = state.together ? null : state.next;
     // Abbiegung in Sicht: nah ran an die Kreuzung, inkl. Stück danach. Sonst Überblick bis zur Person.
     if (n && n.dist < TURN_VIEW_M) {
       pts.push(n.at);
@@ -296,6 +308,9 @@ function startFollow(id) {
   $('btn-center').hidden = true;
   $('nav').hidden = false;
   state.next = null;
+  state.together = null;
+  $('nav').classList.remove('far');
+  $('nav-state').textContent = '';
   $('nav-name').textContent = t.name;
   $('nav-dot').style.background = t.color;
   $('nav-dist').textContent = '';
@@ -310,7 +325,9 @@ function startFollow(id) {
 function stopFollow() {
   state.follower.stop();
   state.next = null;
+  state.together = null;
   state.map.clearRoute();
+  state.map.clearRadius();
   $('nav').hidden = true;
   renderPeople();
   if (state.autoCamera) moveCamera(true);
@@ -322,13 +339,52 @@ function evaluateFollow() {
   const t = state.members.get(id);
   if (!t?.pos) return;
   $('nav-gmaps').href = `https://www.google.com/maps/dir/?api=1&destination=${t.pos.lat},${t.pos.lng}&travelmode=driving`;
-  if (state.myPos) state.follower.evaluate(state.myPos, t.pos);
+  state.map.setRadius([t.pos.lat, t.pos.lng], session.radius, t.color);
+  if (!state.myPos) return;
+
+  // Zusammen oder zu weit weg? Mit etwas Spielraum, damit es an der Grenze nicht hin- und herspringt.
+  const R = session.radius;
+  const d = distance(state.myPos, t.pos);
+  const prev = state.together;
+  const together = prev === true ? d <= R : prev === false ? d < R * 0.85 : d <= R;
+  state.together = together;
+  if (prev !== null && prev !== together) {
+    if (together) toast(`Wieder zusammen mit ${t.name}.`);
+    else {
+      toast(`Du bist zu weit weg von ${t.name}. Das Navi zeigt dir den Weg.`);
+      navigator.vibrate?.([200, 100, 200]);
+    }
+  }
+  if (prev !== together) {
+    if (together) { state.map.clearRoute(); state.next = null; }
+    if (state.autoCamera) setTimeout(() => moveCamera(true), 0);
+  }
+  state.follower.evaluate(state.myPos, t.pos, { together });
 }
 
 function renderNavInfo(info) {
   const id = state.follower.targetId;
   if (!id) return;
   const t = state.members.get(id);
+  $('nav').classList.toggle('far', !info.together && state.together === false);
+  if (info.together) {
+    state.next = null;
+    $('nav-state').className = 'state ok';
+    $('nav-state').textContent = 'IHR FAHRT ZUSAMMEN';
+    $('nav-dist').textContent = fmtDist(info.direct);
+    $('nav-turn').textContent = 'Abstand';
+    $('nav-road').textContent = `Im Radius von ${fmtDist(session.radius)}`;
+    const a = state.myPos && t?.pos ? relBearing(bearing(state.myPos, t.pos)) : 0;
+    $('nav-dir').firstElementChild.style.transform = `rotate(${Math.round(a)}deg)`;
+    const spd = fmtSpeed(t?.pos);
+    const stale = t?.pos && Date.now() - t.pos.t > STALE_MS ? `Standort vor ${fmtAgo(t.pos.t)}` : '';
+    $('nav-info').textContent = ['', spd, stale].filter((x, i) => !i || x).join(' · ');
+    return;
+  }
+  if (state.together === false) {
+    $('nav-state').className = 'state far';
+    $('nav-state').textContent = `ZU WEIT WEG · ${fmtDist(info.direct ?? 0)} LUFTLINIE`;
+  } else $('nav-state').textContent = '';
   const n = info.next || null;
   const changed = (n?.key || null) !== (state.next?.key || null);
   const wasNear = state.next && state.next.dist < TURN_VIEW_M;

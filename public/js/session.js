@@ -19,6 +19,10 @@ export const session = {
   get left() { return !!load().left; },
   set left(v) { const d = load(); if (v) d.left = true; else delete d.left; save(d); },
 
+  /** Radius in Metern, in dem man noch als „zusammen“ gilt. */
+  get radius() { return load().radius || 500; },
+  set radius(v) { const d = load(); d.radius = v; save(d); },
+
   get auth() { return load().auth || null; },
   set auth(v) { const d = load(); if (v) d.auth = v; else delete d.auth; save(d); },
 };

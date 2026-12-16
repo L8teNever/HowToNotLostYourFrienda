@@ -1,8 +1,8 @@
 // "Folgen": berechnet die Route vom eigenen Standort zur gewählten Person und hält sie aktuell.
 // Neu berechnet wird nur, wenn es nötig ist – das spart Daten, Server und Akku.
 // Dazu: das nächste Abbiege-Manöver und wie weit es noch weg ist.
-import { distance, nearestOnLine } from './geo.js?v=11';
-import { decodePolyline } from './polyline.js?v=11';
+import { distance, nearestOnLine } from './geo.js?v=12';
+import { decodePolyline } from './polyline.js?v=12';
 
 const MIN_INTERVAL = 10_000;    // nie öfter als alle 10 s
 const MAX_AGE = 120_000;        // spätestens nach 2 min neu
@@ -16,9 +16,18 @@ export function createFollower({ fetchRoute, onRoute, onInfo }) {
   let route = null;       // { coords, cum, steps, distance, duration, t, to }
   let busy = false;
   let lastTry = 0;
+  let together = false;
 
-  async function evaluate(me, target) {
+  /** opts.together: nah genug beieinander -> keine Route nötig (spart Daten und Akku). */
+  async function evaluate(me, target, opts = {}) {
     if (!targetId || !me || !target) return;
+    together = !!opts.together;
+    if (together) {
+      route = null;
+      lastTry = 0; // fällt man raus, sofort eine Route holen
+      onInfo({ direct: distance(me, target), together: true });
+      return;
+    }
     const now = Date.now();
     let reason = null;
     if (!route) reason = 'neu';
@@ -32,7 +41,7 @@ export function createFollower({ fetchRoute, onRoute, onInfo }) {
       const forId = targetId;
       try {
         const r = await fetchRoute(me, target);
-        if (forId !== targetId) return; // inzwischen jemand anderem gefolgt
+        if (forId !== targetId || together) return; // inzwischen jemand anderem gefolgt oder wieder zusammen
         route = prepare(r, target);
         onRoute(route, reason);
       } catch {
@@ -42,7 +51,7 @@ export function createFollower({ fetchRoute, onRoute, onInfo }) {
         busy = false;
       }
     }
-    if (!targetId) return;
+    if (!targetId || together) return;
     if (route) onInfo(progress(route, me, target));
     else onInfo({ direct: distance(me, target) });
   }

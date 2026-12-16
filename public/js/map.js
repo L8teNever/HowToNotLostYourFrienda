@@ -31,6 +31,7 @@ export function createMap(el, { onUserMove } = {}) {
 
   const markers = new Map(); // id -> L.Marker
   let routeLine = null;
+  let radiusCircle = null;
 
   const icon = (name, color, me) => L.divIcon({
     className: 'mk-wrap',
@@ -68,6 +69,15 @@ export function createMap(el, { onUserMove } = {}) {
     setRoute(coords, color) {
       if (routeLine) routeLine.setLatLngs(coords).setStyle({ color });
       else routeLine = L.polyline(coords, { color, weight: 6, opacity: 0.85, interactive: false }).addTo(map);
+    },
+    /** Radius um die verfolgte Person (dünner Kreis, kein Füllen = kaum Zeichenarbeit). */
+    setRadius(p, r, color) {
+      if (radiusCircle) radiusCircle.setLatLng(p).setRadius(r).setStyle({ color });
+      else radiusCircle = L.circle(p, { radius: r, color, weight: 2, opacity: 0.7, dashArray: '6 8', fill: true, fillOpacity: 0.05, interactive: false }).addTo(map);
+    },
+    clearRadius() {
+      radiusCircle?.remove();
+      radiusCircle = null;
     },
     clearRoute() {
       routeLine?.remove();
