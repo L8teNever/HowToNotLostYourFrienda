@@ -1,10 +1,10 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js?v=5';
-import { session } from './session.js?v=5';
-import { wakeLock } from './wakelock.js?v=5';
-import { startTracking, distance, bearing } from './geo.js?v=5';
-import { createMap } from './map.js?v=5';
-import { createFollower } from './follow.js?v=5';
+import { api } from './api.js?v=6';
+import { session } from './session.js?v=6';
+import { wakeLock } from './wakelock.js?v=6';
+import { startTracking, distance, bearing } from './geo.js?v=6';
+import { createMap } from './map.js?v=6';
+import { createFollower } from './follow.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
@@ -156,6 +156,9 @@ function enterMain() {
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--people-h', `${$('people').offsetHeight}px`);
   }).observe($('people'));
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--nav-h', $('nav').hidden ? '0px' : `${$('nav').offsetHeight + 12}px`);
+  }).observe($('nav'));
 
   renderPeople();
 }
@@ -268,7 +271,7 @@ function evaluateFollow() {
   if (!t?.pos) return;
   $('nav-gmaps').href = `https://www.google.com/maps/dir/?api=1&destination=${t.pos.lat},${t.pos.lng}&travelmode=driving`;
   if (state.myPos) {
-    $('nav-dir').style.transform = `rotate(${bearing(state.myPos, t.pos)}deg)`;
+    $('nav-dir').firstElementChild.style.transform = `rotate(${bearing(state.myPos, t.pos)}deg)`;
     state.follower.evaluate(state.myPos, t.pos);
   }
 }
@@ -309,8 +312,8 @@ function renderPeople() {
     }
     const active = state.follower?.targetId === m.id;
     return `<li class="${m.online || isMe ? '' : 'off'}">
-      <span class="dot" style="background:${isMe ? '#fff' : m.color}"></span>
-      <div class="grow"><div>${esc(m.name)}</div><div class="sub">${esc(sub)}</div></div>
+      <span class="avatar" style="background:${isMe ? '#fff' : m.color}">${esc((m.name.trim()[0] || '?').toUpperCase())}</span>
+      <div class="grow"><div class="name">${esc(m.name)}</div><div class="sub">${esc(sub)}</div></div>
       ${isMe ? '' : `<button data-id="${m.id}" class="${active ? 'active' : ''}">${active ? 'Folge ich' : 'Folgen'}</button>`}
     </li>`;
   }).join('');
@@ -327,7 +330,7 @@ async function share() {
 }
 
 async function leave() {
-  if (!confirm('Wirklich abmelden? Die anderen sehen dich dann nicht mehr.')) return;
+  if (!(await ask('dlg-leave'))) return;
   try { await api.leave(state.code, state.auth); } catch { /* egal */ }
   session.clearAuth(state.code);
   state.stopTracking?.();
@@ -338,7 +341,18 @@ async function leave() {
 
 function setStatus(on) {
   $('status').className = `chip ${on ? 'on' : 'off'}`;
+  $('status').lastChild.textContent = on ? 'Live' : 'Getrennt';
   $('status').title = on ? 'Verbunden' : 'Getrennt';
+}
+
+/** Material-Dialog öffnen, true bei Bestätigung. */
+function ask(id) {
+  const d = $(id);
+  return new Promise((res) => {
+    d.onclose = () => res(d.returnValue === 'yes');
+    d.returnValue = '';
+    d.showModal();
+  });
 }
 
 let toastTimer;
