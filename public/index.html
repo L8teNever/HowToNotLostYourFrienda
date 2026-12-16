@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Freunden im Auto folgen – Live-Standort und Route zur Person.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Friends Follow</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- Start: Namen eingeben -->
+  <section id="join" class="screen">
+    <div class="card">
+      <h1>Friends Follow</h1>
+      <p class="muted" id="join-info">Gib dir einen Namen. Danach bekommst du automatisch eine Lobby, den Link teilst du mit den anderen.</p>
+      <form id="join-form" autocomplete="off">
+        <input id="name" maxlength="24" placeholder="Dein Name" required enterkeyhint="go">
+        <button type="submit" class="primary">Los geht's</button>
+      </form>
+      <p class="error" id="join-error" hidden></p>
+      <p class="muted small">Der Bildschirm bleibt an, solange die App offen ist. Der Standort wird nur an deine Lobby geschickt und nirgends gespeichert.</p>
+    </div>
+  </section>
+
+  <!-- Hauptansicht -->
+  <section id="main" class="screen" hidden>
+    <div id="map"></div>
+
+    <header class="bar">
+      <button id="btn-share" class="chip" title="Lobby-Link teilen">Lobby <b id="lobby-code">-----</b> ⤴</button>
+      <span id="status" class="chip dim" title="Verbindung">●</span>
+    </header>
+
+    <button id="btn-center" class="fab" hidden title="Wieder zentrieren">◎</button>
+
+    <!-- Navigation zur verfolgten Person -->
+    <div id="nav" class="sheet nav" hidden>
+      <div class="row">
+        <span class="dot" id="nav-dot"></span>
+        <div class="grow">
+          <div class="title">Folge <b id="nav-name"></b></div>
+          <div class="muted" id="nav-info">Route wird berechnet …</div>
+        </div>
+        <div class="dir" id="nav-dir" title="Luftlinie">↑</div>
+      </div>
+      <div class="row gap">
+        <a id="nav-gmaps" class="btn" target="_blank" rel="noopener">In Google Maps</a>
+        <button id="nav-stop" class="btn">Stopp</button>
+      </div>
+    </div>
+
+    <!-- Mitglieder -->
+    <div id="people" class="sheet">
+      <button id="people-toggle" class="handle"><span id="people-count">0</span> in der Lobby ▾</button>
+      <ul id="people-list"></ul>
+      <div class="row gap foot">
+        <button id="btn-leave" class="btn ghost">Lobby verlassen</button>
+      </div>
+    </div>
+
+    <div id="toast" hidden></div>
+  </section>
+
+  <script src="/vendor/leaflet/leaflet.js" defer></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

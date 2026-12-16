@@ -1,0 +1,85 @@
+/* Reines Schwarz und keine Animationen: auf OLED-Displays spart Schwarz Strom,
+   und ohne Animationen muss die GPU nicht ständig neu zeichnen. */
+:root {
+  --bg: #000;
+  --card: #111;
+  --line: #222;
+  --text: #e5e5e5;
+  --muted: #8a8a8a;
+  --accent: #4ade80;
+  --danger: #f87171;
+  --r: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+button, input, .btn { font: inherit; color: inherit; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.error { color: var(--danger); }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row.gap { gap: 8px; margin-top: 10px; }
+
+.screen { position: fixed; inset: 0; }
+
+/* Start */
+#join { display: grid; place-items: center; padding: 20px; }
+.card { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 22px; }
+.card h1 { margin: 0 0 6px; font-size: 24px; }
+#join-form { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+input { background: #000; border: 1px solid #333; border-radius: 10px; padding: 12px 14px; outline: none; }
+input:focus { border-color: var(--accent); }
+
+.primary, .btn { border: 0; border-radius: 10px; padding: 12px 14px; cursor: pointer; text-align: center;
+  text-decoration: none; display: inline-block; }
+.primary { background: var(--accent); color: #000; font-weight: 600; }
+.btn { background: #1c1c1c; flex: 1; }
+.btn.ghost { background: transparent; color: var(--muted); }
+
+/* Karte */
+#map { position: absolute; inset: 0; background: #000; }
+.leaflet-container { background: #000; }
+.leaflet-control-attribution { background: rgba(0,0,0,.6) !important; color: #666 !important; font-size: 10px; }
+.leaflet-control-attribution a { color: #888 !important; }
+
+.bar { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 10px; right: 10px;
+  display: flex; justify-content: space-between; z-index: 1000; pointer-events: none; }
+.chip { pointer-events: auto; background: rgba(0,0,0,.8); border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; cursor: pointer; }
+.chip.dim { color: var(--muted); }
+#status.on { color: var(--accent); }
+#status.off { color: var(--danger); }
+
+.fab { position: absolute; right: 12px; bottom: 210px; z-index: 1000; width: 48px; height: 48px;
+  border-radius: 50%; border: 1px solid var(--line); background: rgba(0,0,0,.85); font-size: 22px; cursor: pointer; }
+
+/* Unten: Navigation + Personen */
+.sheet { position: absolute; left: 0; right: 0; z-index: 1000; background: rgba(0,0,0,.92);
+  border-top: 1px solid var(--line); padding: 12px 14px; }
+#people { bottom: 0; padding-bottom: calc(env(safe-area-inset-bottom) + 10px); max-height: 50vh; overflow: auto; }
+#people.collapsed ul, #people.collapsed .foot { display: none; }
+.nav { bottom: var(--people-h, 120px); border-radius: var(--r) var(--r) 0 0; }
+.nav .title { font-size: 17px; }
+.dir { font-size: 28px; width: 40px; text-align: center; color: var(--accent); }
+.handle { width: 100%; background: none; border: 0; color: var(--muted); padding: 2px 0 8px; cursor: pointer; }
+
+#people-list { list-style: none; margin: 0; padding: 0; }
+#people-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #161616; }
+#people-list li .sub { font-size: 13px; color: var(--muted); }
+#people-list li button { background: #1c1c1c; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+#people-list li button.active { background: var(--accent); color: #000; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--muted); }
+.off .dot { opacity: .35; }
+
+/* Marker */
+.mk { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #000; box-shadow: 0 0 0 2px currentColor; }
+.mk.me { width: 20px; height: 20px; background: #fff; color: #fff; }
+.mk-label { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 12px; background: rgba(0,0,0,.75); padding: 1px 6px; border-radius: 6px; color: #fff; }
+.mk-wrap.stale { opacity: .45; }
+
+#toast { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 60px); transform: translateX(-50%);
+  z-index: 2000; background: #1c1c1c; border: 1px solid #333; padding: 10px 14px; border-radius: 10px; max-width: 90vw; }

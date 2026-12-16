@@ -1,0 +1,12 @@
+services:
+  friends-follow:
+    image: ghcr.io/l8tenever/howtonotlostyourfriends:latest
+    container_name: friends-follow
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Optional: eigener OSRM-Server statt des öffentlichen Demo-Servers
+      # OSRM_URL: http://osrm:5000
+      BROADCAST_INTERVAL_MS: 3000
+    mem_limit: 64m
