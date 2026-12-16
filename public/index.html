@@ -20,13 +20,13 @@
   <section id="join" class="screen">
     <div class="card">
       <h1>Friends Follow</h1>
-      <p class="muted" id="join-info">Gib dir einen Namen. Danach bekommst du automatisch eine Lobby, den Link teilst du mit den anderen.</p>
+      <p class="muted" id="join-info">Gib dir einen Namen. Alle, die die Seite öffnen, sehen sich gegenseitig auf der Karte.</p>
       <form id="join-form" autocomplete="off">
         <input id="name" maxlength="24" placeholder="Dein Name" required enterkeyhint="go">
         <button type="submit" class="primary">Los geht's</button>
       </form>
       <p class="error" id="join-error" hidden></p>
-      <p class="muted small">Der Bildschirm bleibt an, solange die App offen ist. Der Standort wird nur an deine Lobby geschickt und nirgends gespeichert.</p>
+      <p class="muted small">Der Bildschirm bleibt an, solange die App offen ist. Dein Standort geht nur an die anderen hier und wird nirgends gespeichert.</p>
     </div>
   </section>
 
@@ -35,7 +35,7 @@
     <div id="map"></div>
 
     <header class="bar">
-      <button id="btn-share" class="chip" title="Lobby-Link teilen">Lobby <b id="lobby-code">-----</b> ⤴</button>
+      <button id="btn-share" class="chip" title="Link teilen">Link teilen ⤴</button>
       <span id="status" class="chip dim" title="Verbindung">●</span>
     </header>
 
@@ -59,10 +59,10 @@
 
     <!-- Mitglieder -->
     <div id="people" class="sheet">
-      <button id="people-toggle" class="handle"><span id="people-count">0</span> in der Lobby ▾</button>
+      <button id="people-toggle" class="handle"><span id="people-count">0</span> dabei ▾</button>
       <ul id="people-list"></ul>
       <div class="row gap foot">
-        <button id="btn-leave" class="btn ghost">Lobby verlassen</button>
+        <button id="btn-leave" class="btn ghost">Abmelden</button>
       </div>
     </div>
 

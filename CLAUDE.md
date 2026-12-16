@@ -9,6 +9,7 @@ Projekt: „Friends Follow“ – PWA, um Freunden im Auto zu folgen (Live-Stand
 - Ändert sich eine Datei in `public/`, `VERSION` in `public/sw.js` hochzählen (sonst bekommen installierte PWAs das Update nicht). Neue JS-Dateien auch in `SHELL` eintragen.
 - Daten nur im RAM, nichts persistent (Datenschutz). Lobbys mit gültigem Code werden beim Beitreten neu angelegt (Server-Neustart).
 - Texte in der UI auf Deutsch.
+- Alle Nutzer landen in einer festen Lobby (`LOBBY` in `public/js/main.js`). Das Backend kann weiterhin mehrere Lobbys.
 
 ## Erweitern
 - Neuer Endpunkt: `src/api.rs` → `router()`.

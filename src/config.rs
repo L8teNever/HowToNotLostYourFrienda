@@ -35,7 +35,7 @@ impl Config {
             host: var("HOST", "0.0.0.0".to_string()),
             public_dir: var("PUBLIC_DIR", "public".to_string()),
             max_lobbies: var("MAX_LOBBIES", 2000),
-            max_members: var("MAX_MEMBERS", 25),
+            max_members: var("MAX_MEMBERS", 100),
             member_timeout_ms: var("MEMBER_TIMEOUT_MS", 10 * 60_000),
             lobby_timeout_ms: var("LOBBY_TIMEOUT_MS", 60 * 60_000),
             broadcast_interval_ms: var("BROADCAST_INTERVAL_MS", 3000),

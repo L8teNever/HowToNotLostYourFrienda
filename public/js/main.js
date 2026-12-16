@@ -10,9 +10,12 @@ const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
 const CAMERA_EVERY_MS = 5000;
 const SPEED_FRESH_MS = 45_000;
+// Alle landen in derselben Lobby. Der Server kann mehrere Lobbys – für getrennte Gruppen
+// müsste man nur hier wieder einen Code pro Gruppe vergeben.
+const LOBBY = 'HAUPT';
 
 const state = {
-  code: null,
+  code: LOBBY,
   auth: null,           // { id, token }
   members: new Map(),   // id -> { id, name, color, pos, online }
   myPos: null,          // eigener Standort, lokal (frischer als der Server-Stand)
@@ -31,21 +34,16 @@ boot();
 async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-  const m = location.pathname.match(/^\/l\/([A-Za-z0-9]{4,8})/);
-  state.code = m ? m[1].toUpperCase() : null;
   $('name').value = session.name;
 
-  // Schon in dieser Lobby gewesen? Dann direkt wieder rein.
-  if (state.code && session.name && session.auth(state.code)) {
+  // Schon mal dabei gewesen? Dann direkt wieder rein.
+  if (session.name && session.auth(state.code)) {
     try {
       await join(session.name);
       return;
     } catch { /* Fallback: Startseite */ }
   }
 
-  if (state.code) {
-    $('join-info').textContent = `Du wurdest in die Lobby ${state.code} eingeladen. Gib dir einen Namen.`;
-  }
   showJoin();
   $('join-form').addEventListener('submit', onJoinSubmit);
 }
@@ -74,13 +72,8 @@ async function onJoinSubmit(e) {
   }
 }
 
-/** Lobby beitreten (oder automatisch eine neue anlegen). */
+/** Beitreten (der Server legt die Lobby bei Bedarf selbst an). */
 async function join(name) {
-  // Ohne Code automatisch eine neue Lobby. Mit Code legt der Server sie notfalls neu an.
-  if (!state.code) {
-    state.code = (await api.createLobby()).code;
-    history.replaceState(null, '', `/l/${state.code}`);
-  }
   const prev = session.auth(state.code) || {};
   const res = await api.join(state.code, { name, id: prev.id, token: prev.token });
   state.auth = { id: res.id, token: res.token };
@@ -113,7 +106,6 @@ let mainReady = false;
 function enterMain() {
   $('join').hidden = true;
   $('main').hidden = false;
-  $('lobby-code').textContent = state.code;
   if (mainReady) return;
   mainReady = true;
 
@@ -191,7 +183,7 @@ function connect() {
       state.map.removeMarker(id);
       if (state.follower.targetId === id) {
         stopFollow();
-        toast(`${who?.name || 'Die Person'} hat die Lobby verlassen.`);
+        toast(`${who?.name || 'Die Person'} ist nicht mehr dabei.`);
       }
       schedulePeople();
     },
@@ -327,15 +319,15 @@ function renderPeople() {
 // ---------- Sonstiges ----------
 
 async function share() {
-  const url = `${location.origin}/l/${state.code}`;
+  const url = location.origin;
   try {
-    if (navigator.share) await navigator.share({ title: 'Komm in meine Lobby', text: 'Folge mir mit Friends Follow:', url });
+    if (navigator.share) await navigator.share({ title: 'Friends Follow', text: 'Komm auch rein, dann finden wir uns unterwegs:', url });
     else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
   } catch { /* abgebrochen */ }
 }
 
 async function leave() {
-  if (!confirm('Lobby wirklich verlassen?')) return;
+  if (!confirm('Wirklich abmelden? Die anderen sehen dich dann nicht mehr.')) return;
   try { await api.leave(state.code, state.auth); } catch { /* egal */ }
   session.clearAuth(state.code);
   state.stopTracking?.();

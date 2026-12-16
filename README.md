@@ -5,7 +5,7 @@ Lobby und sehen sich live auf der Karte. Mit **„Folgen“** zeigt die App jede
 eigenen Standort zur gewählten Person. Wird man getrennt, weiß man sofort, wo es hingeht.
 
 - **PWA**: Seite öffnen, „Zum Startbildschirm hinzufügen“, fertig. Belegt nur ca. 200 KB.
-- **Ohne Konto**: Namen eingeben, man bekommt automatisch eine Lobby und teilt den Link.
+- **Ohne Konto**: Namen eingeben, fertig. Alle, die die Seite öffnen, landen in derselben Lobby (`HAUPT`).
 - **Display bleibt an** (Screen Wake Lock), solange die App offen ist.
 - **Stromsparend**: siehe unten.
 - **Backend in Rust** (axum/tokio): ein ~4 MB großes Binary, Docker-Image ohne Betriebssystem (`scratch`), braucht nur wenige MB RAM.
@@ -35,7 +35,7 @@ Bei jedem Push auf `main` baut GitHub Actions das Image (amd64) und legt es unte
 | `OSRM_URL` | `https://router.project-osrm.org` | Routing-Server (öffentlicher Demo-Server, für Dauerbetrieb eigenen nehmen) |
 | `OSRM_PROFILE` | `driving` | Routing-Profil |
 | `BROADCAST_INTERVAL_MS` | `3000` | Positionen werden so gebündelt verschickt |
-| `MAX_MEMBERS` | `25` | Personen pro Lobby |
+| `MAX_MEMBERS` | `100` | Personen pro Lobby |
 | `MEMBER_TIMEOUT_MS` | `600000` | Offline-Mitglied wird danach entfernt |
 | `LOBBY_TIMEOUT_MS` | `3600000` | Leere Lobby wird danach gelöscht |
 
