@@ -1,21 +1,17 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js?v=8';
-import { session } from './session.js?v=8';
-import { wakeLock } from './wakelock.js?v=8';
-import { startTracking, distance, bearing } from './geo.js?v=8';
-import { createMap } from './map.js?v=8';
-import { createFollower } from './follow.js?v=8';
+import { api } from './api.js?v=9';
+import { session } from './session.js?v=9';
+import { wakeLock } from './wakelock.js?v=9';
+import { startTracking, distance, bearing } from './geo.js?v=9';
+import { createMap } from './map.js?v=9';
+import { createFollower } from './follow.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
 const CAMERA_EVERY_MS = 5000;
 const SPEED_FRESH_MS = 45_000;
-// Alle landen in derselben Lobby. Der Server kann mehrere Lobbys – für getrennte Gruppen
-// müsste man nur hier wieder einen Code pro Gruppe vergeben.
-const LOBBY = 'HAUPT';
 
 const state = {
-  code: LOBBY,
   auth: null,           // { id, token }
   members: new Map(),   // id -> { id, name, color, pos, online }
   myPos: null,          // eigener Standort, lokal (frischer als der Server-Stand)
@@ -37,7 +33,7 @@ async function boot() {
   $('name').value = session.name;
 
   // Schon mal dabei gewesen? Dann direkt wieder rein.
-  if (session.name && session.auth(state.code)) {
+  if (session.name && session.auth) {
     try {
       await join(session.name);
       return;
@@ -72,13 +68,13 @@ async function onJoinSubmit(e) {
   }
 }
 
-/** Beitreten (der Server legt die Lobby bei Bedarf selbst an). */
+/** Der Gruppe beitreten (mit gespeichertem Zugang: wieder einsteigen). */
 async function join(name) {
-  const prev = session.auth(state.code) || {};
-  const res = await api.join(state.code, { name, id: prev.id, token: prev.token });
+  const prev = session.auth || {};
+  const res = await api.join({ name, id: prev.id, token: prev.token });
   state.auth = { id: res.id, token: res.token };
-  session.setAuth(state.code, state.auth);
-  applySnapshot(res.lobby);
+  session.auth = state.auth;
+  applySnapshot(res.group);
   enterMain();
 }
 
@@ -88,7 +84,7 @@ async function rejoin() {
   if (rejoining) return;
   rejoining = true;
   try {
-    session.clearAuth(state.code);
+    session.auth = null;
     state.es?.close();
     state.es = null;
     await join(session.name);
@@ -111,7 +107,7 @@ function enterMain() {
 
   state.map = createMap($('map'), { onUserMove: () => { state.autoCamera = false; $('btn-center').hidden = false; } });
   state.follower = createFollower({
-    fetchRoute: (from, to) => api.route(state.code, state.auth, from, to),
+    fetchRoute: (from, to) => api.route(state.auth, from, to),
     onRoute: (route) => {
       const t = state.members.get(state.follower.targetId);
       state.map.setRoute(route.coords, t?.color || '#4ade80');
@@ -124,7 +120,7 @@ function enterMain() {
   connect();
   state.stopTracking = startTracking({
     onLocal: onMyPosition,
-    onSend: (p) => api.sendPos(state.code, state.auth, p).catch((e) => { if (e.status === 401 || e.status === 404) rejoin(); }),
+    onSend: (p) => api.sendPos(state.auth, p).catch((e) => { if (e.status === 401 || e.status === 404) rejoin(); }),
     onError: (err) => toast(err.code === 1
       ? 'Standort ist blockiert. Bitte in den Browser-Einstellungen erlauben.'
       : 'Kein GPS-Signal …'),
@@ -142,7 +138,6 @@ function enterMain() {
     }
   });
 
-  $('btn-share').onclick = share;
   $('btn-center').onclick = () => { state.autoCamera = true; $('btn-center').hidden = true; moveCamera(true); };
   $('nav-stop').onclick = () => stopFollow();
   $('btn-leave').onclick = leave;
@@ -165,7 +160,7 @@ function enterMain() {
 
 function connect() {
   state.es?.close();
-  state.es = api.events(state.code, state.auth, {
+  state.es = api.events(state.auth, {
     open: () => setStatus(true),
     error: (es) => {
       setStatus(false);
@@ -321,21 +316,14 @@ function renderPeople() {
 
 // ---------- Sonstiges ----------
 
-async function share() {
-  const url = location.origin;
-  try {
-    if (navigator.share) await navigator.share({ title: 'Friends Follow', text: 'Komm auch rein, dann finden wir uns unterwegs:', url });
-    else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
-  } catch { /* abgebrochen */ }
-}
-
+/** Gruppe verlassen: Server löscht Mitglied und Standort sofort, GPS und Display-Sperre aus. */
 async function leave() {
   if (!(await ask('dlg-leave'))) return;
-  try { await api.leave(state.code, state.auth); } catch { /* egal */ }
-  session.clearAuth(state.code);
   state.stopTracking?.();
   state.es?.close();
   wakeLock.disable();
+  try { await api.leave(state.auth); } catch { /* Server räumt sonst nach Timeout auf */ }
+  session.auth = null;
   location.href = '/';
 }
 

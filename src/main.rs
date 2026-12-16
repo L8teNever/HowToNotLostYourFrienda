@@ -3,7 +3,7 @@
 mod api;
 mod config;
 mod error;
-mod lobby;
+mod group;
 mod routing;
 mod statics;
 
@@ -16,7 +16,7 @@ use axum::response::Response;
 
 use crate::api::AppState;
 use crate::config::Config;
-use crate::lobby::Store;
+use crate::group::Store;
 use crate::statics::Statics;
 
 #[tokio::main(flavor = "current_thread")] // ein Thread reicht locker und spart RAM/CPU
