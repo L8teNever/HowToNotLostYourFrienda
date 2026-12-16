@@ -1,7 +1,7 @@
 // Service Worker: speichert nur die App selbst (~200 KB) für schnellen Start.
 // Kartenkacheln werden bewusst NICHT gespeichert – die App soll kaum Speicher belegen.
 // Bei Änderungen an Dateien VERSION hochzählen, dann aktualisiert sich die App selbst.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `ff-${VERSION}`;
 const SHELL = [
   '/', '/css/app.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
@@ -11,7 +11,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' = am HTTP-Cache vorbei direkt vom Server, damit ein Update wirklich frisch ist
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

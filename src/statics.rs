@@ -117,8 +117,9 @@ fn walk(root: &Path, dir: &Path, files: &mut HashMap<String, File>) -> std::io::
             }
             Bytes::from(out)
         });
-        // HTML, Service Worker und Manifest immer frisch prüfen, Rest darf länger gecacht werden
-        let cache = if matches!(ext, "html" | "webmanifest") || url == "/sw.js" { "no-cache" } else { "public, max-age=86400" };
+        // Eigene Dateien immer per ETag prüfen (Antwort 304 ist winzig), sonst halten Browser
+        // und Cloudflare alte Versionen fest. Nur Leaflet und Icons ändern sich nie -> lange cachen.
+        let cache = if url.starts_with("/vendor/") || url.starts_with("/icons/") { "public, max-age=2592000" } else { "no-cache" };
         let etag = format!("\"{}\"", &sha1_smol::Sha1::from(&raw).digest().to_string()[..16]);
         files.insert(url, File { mime, raw: Bytes::from(raw), gz, br, etag, cache });
     }
