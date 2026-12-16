@@ -1,15 +1,16 @@
 // App-Steuerung: verbindet Server, Standort, Karte und Oberfläche.
-import { api } from './api.js?v=10';
-import { session } from './session.js?v=10';
-import { wakeLock } from './wakelock.js?v=10';
-import { startTracking, distance, bearing } from './geo.js?v=10';
-import { createMap } from './map.js?v=10';
-import { createFollower } from './follow.js?v=10';
+import { api } from './api.js?v=11';
+import { session } from './session.js?v=11';
+import { wakeLock } from './wakelock.js?v=11';
+import { startTracking, distance, bearing } from './geo.js?v=11';
+import { createMap } from './map.js?v=11';
+import { createFollower } from './follow.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const STALE_MS = 2 * 60_000;
 const CAMERA_EVERY_MS = 5000;
 const SPEED_FRESH_MS = 45_000;
+const TURN_VIEW_M = 1500;  // ab dieser Nähe zeigt die Kamera die nächste Abbiegung
 
 const state = {
   auth: null,           // { id, token }
@@ -21,6 +22,8 @@ const state = {
   stopTracking: null,
   map: null,
   follower: null,
+  next: null,           // nächstes Manöver beim Folgen
+  sheetCollapsed: false,
 };
 
 // ---------- Start ----------
@@ -81,6 +84,8 @@ async function join(name) {
   session.auth = state.auth;
   applySnapshot(res.group);
   enterMain();
+  renderPeople();
+  refreshMarkers();
 }
 
 /** Nach Verlust der Mitgliedschaft (z. B. Server-Neustart) still neu beitreten. */
@@ -145,16 +150,17 @@ function enterMain() {
   $('btn-center').onclick = () => { state.autoCamera = true; $('btn-center').hidden = true; moveCamera(true); };
   $('nav-stop').onclick = () => stopFollow();
   $('btn-leave').onclick = leave;
-  $('people-toggle').onclick = () => $('people').classList.toggle('collapsed');
   $('people-list').onclick = (e) => {
     const b = e.target.closest('button[data-id]');
-    if (!b) return;
-    if (state.follower.targetId === b.dataset.id) stopFollow();
-    else startFollow(b.dataset.id);
+    if (b) {
+      if (state.follower.targetId === b.dataset.id) stopFollow();
+      else startFollow(b.dataset.id);
+      return;
+    }
+    const li = e.target.closest('li[data-id]');
+    if (li) showPerson(li.dataset.id);
   };
-  new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--people-h', `${$('people').offsetHeight}px`);
-  }).observe($('people'));
+  setupSheet();
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--nav-h', $('nav').hidden ? '0px' : `${$('nav').offsetHeight + 12}px`);
   }).observe($('nav'));
@@ -202,7 +208,14 @@ function connect() {
 }
 
 function applySnapshot(s) {
-  state.members = new Map(s.members.map((m) => [m.id, m]));
+  const next = new Map(s.members.map((m) => [m.id, m]));
+  // Wer inzwischen weg ist (z. B. während die Verbindung weg war), verschwindet auch von der Karte
+  for (const id of state.members.keys()) {
+    if (next.has(id) || id === state.auth?.id) continue;
+    state.map?.removeMarker(id);
+    if (state.follower?.targetId === id) stopFollow();
+  }
+  state.members = next;
 }
 
 // ---------- Standort ----------
@@ -223,8 +236,42 @@ function moveCamera(force) {
   state.lastCamera = now;
   const me = state.myPos;
   const target = state.members.get(state.follower?.targetId)?.pos;
-  if (me && target) state.map.fit([[me.lat, me.lng], [target.lat, target.lng]], force);
-  else if (me) state.map.center([me.lat, me.lng], force);
+  if (me && target) {
+    const pts = [[me.lat, me.lng]];
+    const n = state.next;
+    // Abbiegung in Sicht: nah ran an die Kreuzung, inkl. Stück danach. Sonst Überblick bis zur Person.
+    if (n && n.dist < TURN_VIEW_M) {
+      pts.push(n.at);
+      if (n.after) pts.push(n.after);
+      state.map.fit(pts, force, camPad(), 18);
+    } else {
+      pts.push([target.lat, target.lng]);
+      state.map.fit(pts, force, camPad(), 17);
+    }
+  } else if (me) state.map.center([me.lat, me.lng], force);
+}
+
+/** Was oben (Leiste) und unten (Navigationskarte + Liste) die Karte verdeckt. */
+function camPad() {
+  const top = $('status').getBoundingClientRect().bottom;
+  const nav = $('nav').hidden ? Infinity : $('nav').getBoundingClientRect().top;
+  const sheet = $('people').getBoundingClientRect().top;
+  return { top, bottom: window.innerHeight - Math.min(nav, sheet) };
+}
+
+/** Tipp auf eine Person in der Liste: Karte zu ihr, automatische Kamera pausiert. */
+function showPerson(id) {
+  if (id === state.auth.id) {
+    state.autoCamera = true;
+    $('btn-center').hidden = true;
+    moveCamera(true);
+    return;
+  }
+  const m = state.members.get(id);
+  if (!m?.pos) return toast(`${m?.name || 'Die Person'} hat noch keinen Standort geteilt.`);
+  state.autoCamera = false;
+  $('btn-center').hidden = false;
+  state.map.center([m.pos.lat, m.pos.lng], true);
 }
 
 function refreshMarkers() {
@@ -248,19 +295,25 @@ function startFollow(id) {
   state.autoCamera = true;
   $('btn-center').hidden = true;
   $('nav').hidden = false;
+  state.next = null;
   $('nav-name').textContent = t.name;
   $('nav-dot').style.background = t.color;
-  $('nav-info').textContent = t.pos ? 'Route wird berechnet …' : 'Wartet auf Standort der Person …';
-  $('people').classList.add('collapsed');
+  $('nav-dist').textContent = '';
+  $('nav-turn').textContent = t.pos ? 'Route wird berechnet …' : 'Wartet auf Standort …';
+  $('nav-road').textContent = '';
+  $('nav-info').textContent = '';
+  setSheet(true);
   renderPeople();
   evaluateFollow();
 }
 
 function stopFollow() {
   state.follower.stop();
+  state.next = null;
   state.map.clearRoute();
   $('nav').hidden = true;
   renderPeople();
+  if (state.autoCamera) moveCamera(true);
 }
 
 function evaluateFollow() {
@@ -269,22 +322,106 @@ function evaluateFollow() {
   const t = state.members.get(id);
   if (!t?.pos) return;
   $('nav-gmaps').href = `https://www.google.com/maps/dir/?api=1&destination=${t.pos.lat},${t.pos.lng}&travelmode=driving`;
-  if (state.myPos) {
-    $('nav-dir').firstElementChild.style.transform = `rotate(${bearing(state.myPos, t.pos)}deg)`;
-    state.follower.evaluate(state.myPos, t.pos);
-  }
+  if (state.myPos) state.follower.evaluate(state.myPos, t.pos);
 }
 
 function renderNavInfo(info) {
-  const t = state.members.get(state.follower.targetId);
-  const parts = [];
-  if (info.remaining !== undefined) parts.push(fmtDist(info.remaining), `ca. ${fmtTime(info.eta)}`);
-  else if (info.error) parts.push('Route gerade nicht verfügbar');
-  if (info.direct !== undefined) parts.push(`Luftlinie ${fmtDist(info.direct)}`);
+  const id = state.follower.targetId;
+  if (!id) return;
+  const t = state.members.get(id);
+  const n = info.next || null;
+  const changed = (n?.key || null) !== (state.next?.key || null);
+  const wasNear = state.next && state.next.dist < TURN_VIEW_M;
+  state.next = n;
+
+  let arrow;
+  if (n && n.angle !== null) {
+    $('nav-dist').textContent = n.dist < 30 ? 'Jetzt' : `In ${fmtDist(n.dist)}`;
+    $('nav-turn').textContent = n.dist < 30 ? n.text.charAt(0).toLowerCase() + n.text.slice(1) : n.text;
+    $('nav-road').textContent = n.road;
+    arrow = n.angle;
+  } else {
+    // Ziel ist die nächste Station (oder noch keine Route): Richtung per Luftlinie
+    $('nav-dist').textContent = info.remaining !== undefined ? fmtDist(info.remaining) : info.direct !== undefined ? fmtDist(info.direct) : '';
+    if (info.remaining !== undefined && info.remaining < 40) $('nav-dist').textContent = 'Gleich da:';
+    $('nav-turn').textContent = info.remaining !== undefined && info.remaining < 40 ? `${t?.name || 'Die Person'} ist ganz nah` : n ? `bis ${t?.name || 'zum Ziel'}` : info.error ? 'Luftlinie · Route gerade nicht verfügbar' : info.remaining === undefined ? 'Luftlinie · Route wird berechnet …' : `bis ${t?.name || 'zum Ziel'}`;
+    $('nav-road').textContent = '';
+    arrow = state.myPos && t?.pos ? relBearing(bearing(state.myPos, t.pos)) : 0;
+  }
+  $('nav-dir').firstElementChild.style.transform = `rotate(${Math.round(arrow)}deg)`;
+
+  const parts = [''];
+  if (info.remaining !== undefined && n && n.angle !== null) parts.push(fmtDist(info.remaining));
+  if (info.eta !== undefined && info.remaining >= 40) parts.push(`ca. ${fmtTime(info.eta)}`);
   const spd = fmtSpeed(t?.pos);
-  if (spd) parts.push(spd === 'steht' ? 'steht gerade' : `fährt ${spd}`);
-  if (t?.pos && Date.now() - t.pos.t > STALE_MS) parts.push(`Standort von vor ${fmtAgo(t.pos.t)}`);
+  if (spd) parts.push(spd === 'steht' ? 'steht' : spd);
+  if (t?.pos && Date.now() - t.pos.t > STALE_MS) parts.push(`Standort vor ${fmtAgo(t.pos.t)}`);
   $('nav-info').textContent = parts.join(' · ');
+
+  // Neue Abbiegung in Reichweite: Kamera sofort hinführen
+  const near = n && n.dist < TURN_VIEW_M;
+  if (state.autoCamera && (changed || near !== !!wasNear)) moveCamera(true);
+}
+
+/** Richtung relativ zur eigenen Fahrtrichtung (wenn bekannt), sonst nach Norden. */
+function relBearing(b) {
+  const h = state.myPos?.hdg;
+  return Number.isFinite(h) && (state.myPos.spd ?? 0) > 2 ? b - h : b;
+}
+
+// ---------- Bottom Sheet (ziehen oder tippen) ----------
+
+function setupSheet() {
+  const sheet = $('people'), handle = $('people-toggle');
+  let drag = null;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    drag = { y: e.clientY, base: state.sheetCollapsed ? collapsedOffset() : 0, dy: 0 };
+    handle.setPointerCapture(e.pointerId);
+    sheet.classList.add('dragging');
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    drag.dy = e.clientY - drag.y;
+    const y = Math.max(0, Math.min(collapsedOffset(), drag.base + drag.dy));
+    sheet.style.transform = y ? `translateY(${y}px)` : '';
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const { dy } = drag;
+    drag = null;
+    sheet.classList.remove('dragging');
+    if (e.type === 'pointercancel') return setSheet(state.sheetCollapsed);
+    if (Math.abs(dy) < 8) setSheet(!state.sheetCollapsed);     // Tippen = umschalten
+    else if (dy > 40) setSheet(true);
+    else if (dy < -40) setSheet(false);
+    else setSheet(state.sheetCollapsed);
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  // Tastatur (Enter/Leertaste) löst click ohne Pointer aus
+  handle.addEventListener('click', (e) => { if (e.detail === 0) setSheet(!state.sheetCollapsed); });
+  new ResizeObserver(() => { if (!drag) setSheet(state.sheetCollapsed, true); }).observe(sheet);
+}
+
+/** Wie weit das Sheet nach unten muss, damit nur noch der Griff zu sehen ist. */
+function collapsedOffset() {
+  const sheet = $('people'), handle = $('people-toggle');
+  const pad = parseFloat(getComputedStyle(sheet).paddingBottom) || 0;
+  return Math.max(0, sheet.offsetHeight - (handle.offsetTop + handle.offsetHeight) - pad);
+}
+
+function setSheet(collapsed, quiet) {
+  const sheet = $('people');
+  const was = state.sheetCollapsed;
+  state.sheetCollapsed = collapsed;
+  if (collapsed) sheet.scrollTop = 0;
+  const y = collapsed ? collapsedOffset() : 0;
+  sheet.style.transform = y ? `translateY(${y}px)` : '';
+  sheet.classList.toggle('collapsed', collapsed);
+  $('people-toggle').setAttribute('aria-expanded', String(!collapsed));
+  document.documentElement.style.setProperty('--people-h', `${sheet.offsetHeight - y}px`);
+  if (!quiet && was !== collapsed && state.autoCamera) moveCamera(true);
 }
 
 // ---------- Personenliste ----------
@@ -310,12 +447,12 @@ function renderPeople() {
       sub = (m.online ? '' : 'offline · ') + [d, spd].filter(Boolean).join(' · ') + age;
     }
     const active = state.follower?.targetId === m.id;
-    return `<li class="${m.online || isMe ? '' : 'off'}">
+    return `<li class="${m.online || isMe ? '' : 'off'}" data-id="${m.id}">
       <span class="avatar" style="background:${isMe ? '#fff' : m.color}">${esc((m.name.trim()[0] || '?').toUpperCase())}</span>
       <div class="grow"><div class="name">${esc(m.name)}</div><div class="sub">${esc(sub)}</div></div>
       ${isMe ? '' : `<button data-id="${m.id}" class="${active ? 'active' : ''}">${active ? 'Folge ich' : 'Folgen'}</button>`}
     </li>`;
-  }).join('');
+  }).join('') + (list.length <= 1 ? '<li class="empty">Noch niemand sonst da. Wer die Seite öffnet und einen Namen eingibt, erscheint hier.</li>' : '');
 }
 
 // ---------- Sonstiges ----------

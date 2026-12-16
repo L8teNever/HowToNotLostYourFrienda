@@ -102,8 +102,11 @@ button, input, .btn { font: inherit; color: inherit; }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1000; background: var(--s-low);
   border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 0 16px calc(env(safe-area-inset-bottom) + 16px);
   max-height: 55vh; overflow: auto; }
-#people.collapsed ul { display: none; }
-.handle { width: 100%; background: none; border: 0; color: var(--on-surface-v); padding: 8px 0 10px; cursor: pointer;
+/* Ziehen am Griff: folgt direkt dem Finger, rastet ohne Übergang ein */
+.sheet.dragging { overflow: hidden; }
+.sheet.collapsed:not(.dragging) ul { visibility: hidden; }
+.handle { width: 100%; background: none; border: 0; color: var(--on-surface-v); padding: 10px 0 12px; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none;
   display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
 .handle i { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); }
 
@@ -113,6 +116,9 @@ button, input, .btn { font: inherit; color: inherit; }
 #people-list li:first-child { border-radius: var(--r-l) var(--r-l) 6px 6px; }
 #people-list li:last-child { border-radius: 6px 6px var(--r-l) var(--r-l); }
 #people-list li:only-child { border-radius: var(--r-l); }
+#people-list li[data-id] { cursor: pointer; }
+#people-list li:first-child:has(+ li.empty) { border-radius: var(--r-l); }
+#people-list li.empty { min-height: 0; padding: 16px; color: var(--on-surface-v); font-size: 14px; background: none; }
 #people-list li .name { font-size: 16px; }
 #people-list li .sub { font-size: 14px; color: var(--on-surface-v); }
 #people-list li button { height: 40px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
@@ -126,11 +132,16 @@ button, input, .btn { font: inherit; color: inherit; }
 /* Navigationskarte über dem Sheet */
 .nav { position: absolute; left: 12px; right: 12px; bottom: calc(var(--people-h, 120px) + 12px); z-index: 1000;
   background: var(--s-high); border-radius: var(--r-xl); padding: 16px; box-shadow: 0 3px 10px rgba(0,0,0,.6); }
-.nav .title { font-size: 18px; }
+.nav .turn { font-size: 20px; line-height: 26px; font-weight: 500; }
+.nav .turn b { color: var(--primary); font-weight: 600; }
+.nav .road { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav .road:empty { display: none; }
+.nav .meta { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+.nav .meta .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav .avatar { width: 12px; height: 12px; }
-.dir { width: 48px; height: 48px; border-radius: var(--r-m); background: var(--primary-c); color: var(--on-primary-c);
+.dir { width: 56px; height: 56px; border-radius: var(--r-m); background: var(--primary-c); color: var(--on-primary-c);
   display: grid; place-items: center; }
-.dir .ic { width: 26px; height: 26px; }
+.dir .ic { width: 30px; height: 30px; }
 
 /* Marker */
 .mk { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #000; box-shadow: 0 0 0 2px currentColor; }

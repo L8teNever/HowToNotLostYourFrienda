@@ -31,6 +31,23 @@ pub struct Route {
     pub polyline: String,
     pub distance: u64,
     pub duration: u64,
+    /// Abbiege-Punkte (nur das Nötigste, damit die Antwort klein bleibt)
+    pub steps: Vec<Step>,
+}
+
+/// Ein Manöver: Ort, Art (turn, roundabout, …), Richtung (left, slight right, …),
+/// Kreisverkehr-Ausfahrt und Straßenname.
+#[derive(Clone, Serialize, Debug)]
+pub struct Step {
+    pub lat: f64,
+    pub lng: f64,
+    pub t: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub m: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<u32>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub n: String,
 }
 
 enum Provider {
@@ -118,13 +135,39 @@ struct OsrmRoute {
     geometry: String,
     distance: f64,
     duration: f64,
+    #[serde(default)]
+    legs: Vec<OsrmLeg>,
+}
+
+#[derive(Deserialize)]
+struct OsrmLeg {
+    #[serde(default)]
+    steps: Vec<OsrmStep>,
+}
+
+#[derive(Deserialize)]
+struct OsrmStep {
+    maneuver: OsrmManeuver,
+    #[serde(default)]
+    name: String,
+    #[serde(default, rename = "ref")]
+    road_ref: String,
+}
+
+#[derive(Deserialize)]
+struct OsrmManeuver {
+    location: [f64; 2],
+    #[serde(rename = "type")]
+    kind: String,
+    modifier: Option<String>,
+    exit: Option<u32>,
 }
 
 /// OSRM (Open Source Routing Machine). Standard: öffentlicher Demo-Server, Ersatz FOSSGIS
 /// (routing.openstreetmap.de). Beide ohne API-Schlüssel. Eigenen Server über OSRM_URL setzen.
 async fn osrm(http: &reqwest::Client, base: &str, profile: &str, from: LatLng, to: LatLng) -> Result<Route, String> {
     let url = format!(
-        "{base}/route/v1/{profile}/{},{};{},{}?overview=simplified&geometries=polyline",
+        "{base}/route/v1/{profile}/{},{};{},{}?overview=simplified&geometries=polyline&steps=true",
         from.lng, from.lat, to.lng, to.lat
     );
     let res = http.get(url).send().await.map_err(|e| e.to_string())?;
@@ -133,5 +176,23 @@ async fn osrm(http: &reqwest::Client, base: &str, profile: &str, from: LatLng, t
     }
     let data: OsrmResponse = res.json().await.map_err(|e| e.to_string())?;
     let r = data.routes.into_iter().next().filter(|_| data.code == "Ok").ok_or_else(|| format!("OSRM {}", data.code))?;
-    Ok(Route { polyline: r.geometry, distance: r.distance.round() as u64, duration: r.duration.round() as u64 })
+    let steps = r
+        .legs
+        .into_iter()
+        .flat_map(|l| l.steps)
+        // Abfahrt und reine Hinweise sind keine Manöver
+        .filter(|s| s.maneuver.kind != "depart" && s.maneuver.kind != "notification")
+        .map(|s| {
+            let name = if s.name.is_empty() { s.road_ref } else { s.name };
+            Step {
+                lat: (s.maneuver.location[1] * 1e6).round() / 1e6,
+                lng: (s.maneuver.location[0] * 1e6).round() / 1e6,
+                t: s.maneuver.kind,
+                m: s.maneuver.modifier,
+                x: s.maneuver.exit,
+                n: name.chars().take(40).collect(),
+            }
+        })
+        .collect();
+    Ok(Route { polyline: r.geometry, distance: r.distance.round() as u64, duration: r.duration.round() as u64, steps })
 }

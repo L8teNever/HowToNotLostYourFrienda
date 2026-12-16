@@ -66,7 +66,7 @@ public/                die PWA (ES-Module, kein Build)
   js/main.js           App-Steuerung
   js/api.js            Server-Kommunikation
   js/geo.js            Geo-Mathe + sparsamer Standort-Sender
-  js/follow.js         Folgen-Logik, wann neu geroutet wird
+  js/follow.js         Folgen-Logik: wann neu geroutet wird, nächste Abbiegung + deutsche Hinweise
   js/map.js            Leaflet-Kapsel
   js/wakelock.js       Display anlassen
   sw.js                Service Worker (nur App-Dateien)
@@ -80,5 +80,5 @@ public/                die PWA (ES-Module, kein Build)
 | POST | `/api/pos` | `{lat, lng, acc, hdg, spd}`, Header `Authorization: Member <id>.<token>` |
 | POST | `/api/leave` | Gruppe verlassen (Mitglied + Standort sofort gelöscht) |
 | GET | `/api/events?m=&t=` | SSE: `snapshot`, `member`, `leave`, `pos` |
-| GET | `/api/route?from=lat,lng&to=lat,lng` | Route (Google-Polyline), nur für Mitglieder |
+| GET | `/api/route?from=lat,lng&to=lat,lng` | Route (Google-Polyline + Abbiege-Manöver `steps`), nur für Mitglieder |
 | GET | `/healthz` | Status |

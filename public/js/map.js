@@ -41,7 +41,6 @@ export function createMap(el, { onUserMove } = {}) {
   });
 
   return {
-    /** Marker setzen/aktualisieren. */
     /** Marker setzen/aktualisieren. info = Zusatz im Label, z. B. Tempo. */
     setMarker(id, { lat, lng, name, color, me, stale, info }) {
       let m = markers.get(id);
@@ -78,18 +77,24 @@ export function createMap(el, { onUserMove } = {}) {
      * Kamera auf Punkte ausrichten – ohne Animation.
      * Ohne force nur, wenn ein Punkt aus dem Bild läuft oder deutlich näher gezoomt werden kann.
      * Jede Kamerabewegung lädt neue Kacheln, darum so selten wie möglich.
+     * pad = { top, bottom } in Pixeln: was oben/unten von Leiste und Karten verdeckt ist.
      */
-    fit(points, force) {
+    fit(points, force, pad = {}, maxZoom = 17) {
       if (!points.length) return;
+      const top = (pad.top ?? 80) + 16, bottom = (pad.bottom ?? 280) + 16;
+      // Bleibt zu wenig sichtbare Fläche (Querformat), Abstände kleiner machen
+      const h = map.getSize().y;
+      const k = top + bottom > h - 120 ? Math.max(0, (h - 120) / (top + bottom)) : 1;
+      const tl = L.point(32, top * k), br = L.point(32, bottom * k);
       if (!force) {
-        const inner = map.getBounds().pad(-0.15);
-        const allIn = points.every((p) => inner.contains(p));
-        const want = points.length > 1 ? Math.min(17, map.getBoundsZoom(L.latLngBounds(points), false, L.point(80, 360))) : 15;
-        if (allIn && map.getZoom() >= want - 1) return;
+        const view = L.latLngBounds(map.containerPointToLatLng(tl), map.containerPointToLatLng(map.getSize().subtract(br)));
+        const allIn = points.every((p) => view.contains(p));
+        const want = points.length > 1 ? Math.min(maxZoom, map.getBoundsZoom(L.latLngBounds(points), false, tl.add(br))) : 15;
+        if (allIn && map.getZoom() >= want - 1 && map.getZoom() <= want + 1) return;
       }
       move(() => {
         if (points.length === 1) map.setView(points[0], Math.max(map.getZoom(), 15), { animate: false });
-        else map.fitBounds(points, { paddingTopLeft: [40, 80], paddingBottomRight: [40, 280], maxZoom: 17, animate: false });
+        else map.fitBounds(points, { paddingTopLeft: tl, paddingBottomRight: br, maxZoom, animate: false });
       });
     },
     center(p, force) {
@@ -99,8 +104,4 @@ export function createMap(el, { onUserMove } = {}) {
     },
     invalidate() { map.invalidateSize(false); },
   };
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
